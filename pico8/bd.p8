@@ -17,7 +17,7 @@ days={
 
 -- bumped on every push, and printed on the title screen, so the copy
 -- on the handheld can be told apart from the one on the desk
-ver="b5"
+ver="b6"
 
 top=14   -- the rail
 gap=10   -- one link, twist and all
@@ -32,24 +32,71 @@ function _init()
  mode="title"
 end
 
--- the shopfront. the fascia, the two of them in the window, and one
--- link hung up where the rail would be
-function title()
- wall()
- rectfill(0,16,127,40,1)
- line(0,41,127,41,9)
- line(0,15,127,15,9)
- print("butcher's dog",38,22,10)
- print("a demake",48,31,5)
- sausage(16,54)
- twist(16,59)
- sausage(16,64)
- butcher(48,74)
- drawdog2(86,76)
- if tick%60<42 then
-  print("press x",50,108,7)
+-- the shopfront. red brick, the plaque screwed flat to it, and the two
+-- of them stood behind the counter
+function brick()
+ cls(4)
+ for y=-2,127,10 do
+  line(0,y,127,y,6)
+  for x=flr(y/10)%2*8,127,16 do
+   line(x,y,x,y+9,6)
+  end
  end
- print(ver,2,121,5)
+end
+
+-- signwriting: letter-spaced, because a name set solid at four pixels a
+-- character is a label and this is meant to be a sign
+function spaced(s,y,c,sp,bold)
+ local x=64-#s*sp/2
+ for i=1,#s do
+  local ch=sub(s,i,i)
+  print(ch,x,y,c)
+  if bold then print(ch,x+1,y,c) end
+  x+=sp
+ end
+end
+
+function plaque()
+ rectfill(46,3,82,12,0)
+ rectfill(52,1,76,3,0)
+ rectfill(46,62,82,71,0)
+ rectfill(52,71,76,73,0)
+ rectfill(16,8,112,66,0)
+ rectfill(12,22,116,52,0)
+ for d=1,7 do
+  line(12-d,24+d*2,12-d,50-d*2,0)
+  line(116+d,24+d*2,116+d,50-d*2,0)
+ end
+ rect(20,12,108,62,7)
+ rect(23,15,105,59,5)
+ spaced("quality meats",19,6,6)
+ spaced("butcher's",28,7,10)
+ spaced("dog",39,7,13,true)
+ line(44,51,84,51,5)
+ for sx=0,1 do
+  local x=40+sx*48
+  pset(x,51,6)
+  line(x-1,50,x-1,52,6)
+  line(x+1,50,x+1,52,6)
+  pset(x,49,6) pset(x,53,6)
+ end
+ spaced("est. 2026",55,5,5)
+end
+
+function title()
+ brick()
+ plaque()
+ butcher(42,86)
+ drawdog2(88,88)
+ rectfill(0,98,127,112,0)
+ line(0,97,127,97,4)
+ line(0,98,127,98,2)
+ rectfill(10,114,117,125,9)
+ rectfill(10,114,117,123,10)
+ if tick%60<42 then
+  print("press x to open up",28,117,0)
+ end
+ print(ver,2,2,5)
 end
 
 -- the same head, but stood still and not climbing anything
