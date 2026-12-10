@@ -15,6 +15,10 @@ days={
  {n=9,sp=24,nm="fri"},
  {n=11,sp=28,nm="sat"}}
 
+-- bumped on every push, and printed on the title screen, so the copy
+-- on the handheld can be told apart from the one on the desk
+ver="b5"
+
 top=14   -- the rail
 gap=10   -- one link, twist and all
 
@@ -45,6 +49,7 @@ function title()
  if tick%60<42 then
   print("press x",50,108,7)
  end
+ print(ver,2,121,5)
 end
 
 -- the same head, but stood still and not climbing anything
