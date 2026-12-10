@@ -46,6 +46,7 @@ for ch, pic in GLYPHS.items():
 class P8:
     def __init__(self):
         self.fb = [[0]*128 for _ in range(128)]
+        self.sheet = [[0]*128 for _ in range(128)]
         self.col, self.cx, self.cy = 6, 0, 0
         self.held, self.pressed = set(), set()
         self.frame = 0
@@ -124,6 +125,29 @@ class P8:
                     if bits & (4 >> b): self._p(px+b, int(y)+row, c)
             px += 4
     def camera(self, x=0, y=0): self.cx, self.cy = int(x), int(y)
+    # ---- the sprite sheet ---------------------------------------------
+    # screen and sheet are both 128x128 at 4bpp, 64 bytes a row, the sheet
+    # at 0x0 and the screen at 0x6000. only that one copy is modelled.
+    def memcpy(self, dst, src, length):
+        dst, src, length = int(dst), int(src), int(length)
+        if src != 0x6000 or dst != 0x0:
+            return
+        rows = min(128, length // 64)
+        for y in range(rows):
+            self.sheet[y][:] = self.fb[y][:]
+    def sspr(self, sx, sy, sw, sh, dx, dy, dw=None, dh=None, flip=False):
+        sx, sy, sw, sh = int(sx), int(sy), int(sw), int(sh)
+        dx, dy = int(dx), int(dy)
+        dw = sw if dw is None else int(dw)
+        dh = sh if dh is None else int(dh)
+        if dw <= 0 or dh <= 0: return
+        for y in range(dh):
+            for x in range(dw):
+                u = sx + (x * sw) // dw
+                v = sy + (y * sh) // dh
+                if 0 <= u < 128 and 0 <= v < 128:
+                    c = self.sheet[v][u]
+                    if c: self._p(dx + x, dy + y, c)   # 0 is transparent
     def color(self, c=6): self.col = int(c) % 16
     # ---- input / stubs -----------------------------------------------
     def btn(self, i=None, p=0):  return int(i) in self.held
@@ -222,7 +246,7 @@ def main():
     g, api = L.globals(), P8()
     for name in ('cls','pset','rectfill','rect','line','circfill','circ',
                  'print','camera','color','btn','btnp','sfx','music','spr',
-                 'ovalfill','oval',
+                 'ovalfill','oval','memcpy','sspr',
                  'flip','printh'):
         g[name] = getattr(api, name)
     L.execute(LUA_SHIM)

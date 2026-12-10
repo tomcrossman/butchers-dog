@@ -17,14 +17,27 @@ days={
 
 -- bumped on every push, and printed on the title screen, so the copy
 -- on the handheld can be told apart from the one on the desk
-ver="b6"
+ver="b7"
 
 top=14   -- the rail
 gap=10   -- one link, twist and all
 
 -- the twist above the bottom link is the one that matters: cutting it
 -- frees the link the dog is climbing towards
+-- pico-8 has one size of type, and nine characters at four pixels wide
+-- is a label rather than a sign. the name is printed once into the top
+-- of the screen, copied into the sprite sheet, and blitted back at
+-- double size every frame after that
+function bakename()
+ cls()
+ print("butcher's",0,0,7)
+ print("dog",0,8,7)
+ memcpy(0x0,0x6000,64*16)
+ cls()
+end
+
 function _init()
+ bakename()
  day=0
  week={}
  took=0
@@ -69,9 +82,9 @@ function plaque()
  end
  rect(20,12,108,62,7)
  rect(23,15,105,59,5)
- spaced("quality meats",19,6,6)
- spaced("butcher's",28,7,10)
- spaced("dog",39,7,13,true)
+ spaced("quality meats",18,6,6)
+ sspr(0,0,36,6,28,25,72,12)
+ sspr(0,8,12,6,52,39,24,12)
  line(44,51,84,51,5)
  for sx=0,1 do
   local x=40+sx*48
@@ -132,6 +145,8 @@ function nextday()
  money=0
  loose={}
  fx={}
+ slash={}
+ kick=0
  mode="day"
  tick=0
 end
@@ -199,9 +214,11 @@ function chop()
  if q>=92 then
   perf+=1
   money+=100
-  add(fx,{x=64,y=twy(best),
+  add(fx,{x=64,y=twy(best)-8,
     s="perfect",t=0,c=10})
  end
+ add(slash,{y=twy(best),t=0})
+ kick=5
  sfx(0)
  freeup(q)
 end
@@ -220,8 +237,10 @@ function spoil()
  links[lo]=false
  spoilt+=1
  cuts+=1
+ add(slash,{y=liny(lo),t=0,bad=true})
+ kick=5
  sfx(2)
- add(fx,{x=64,y=liny(lo),
+ add(fx,{x=64,y=liny(lo)-8,
    s="spoilt",t=0,c=8})
 end
 
@@ -247,6 +266,11 @@ function _update60()
    f.t+=1
    if f.t>40 then del(fx,f) end
   end
+  for b in all(slash) do
+   b.t+=1
+   if b.t>9 then del(slash,b) end
+  end
+  if kick>0 then kick-=1 end
   if not lowest() then
    add(week,{nm=days[day].nm,
      took=money,sold=sold,
@@ -375,20 +399,35 @@ function _draw()
   sausage(l.x+(l.tx-l.x)*e,
           l.y+(l.ty-l.y)*e)
  end
+ -- the cut, opening out and gone
+ for b in all(slash) do
+  local w=14+b.t*4
+  local c=7
+  if b.bad then c=8 end
+  if b.t>5 then
+   c=b.bad and 2 or 6
+  end
+  rectfill(64-w,b.y-1,64+w,b.y,c)
+  if b.t<5 then
+   pset(64-w-2,b.y-2,c)
+   pset(64+w+2,b.y+1,c)
+  end
+ end
  drawdog()
- -- the blade
+ -- the blade. it says, truthfully, whether a chop here would land
  if mode=="day" then
   local c=10
   for k=1,n-1 do
    if not cut[k] and links[k]
     and links[k+1]
-    and abs(blade-twy(k))<2
+    and abs(blade-twy(k))<=reach
     then c=7 end
   end
-  line(46,blade,80,blade,c)
-  rectfill(81,blade-4,90,blade+1,6)
-  rectfill(91,blade-3,97,blade,4)
-  pset(80,blade,7)
+  local kx=kick*3
+  line(46-kx,blade,80-kx,blade,c)
+  rectfill(81-kx,blade-4,90-kx,blade+1,6)
+  rectfill(91-kx,blade-3,97-kx,blade,4)
+  pset(80-kx,blade,7)
  end
  for f in all(fx) do
   print(f.s,f.x-14,
