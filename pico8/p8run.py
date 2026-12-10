@@ -5,7 +5,7 @@ Not an emulator - a test harness.  Enough of the API to drive _init /
 _update60 / _draw and get a PNG out, so a cart can be looked at without
 owning PICO-8.
 """
-import re, sys, math, random, argparse
+import re, sys, os, json, math, random, argparse
 from lupa import LuaRuntime
 from PIL import Image
 
@@ -49,6 +49,7 @@ class P8:
         self.sheet = [[0]*128 for _ in range(128)]
         self.col, self.cx, self.cy = 6, 0, 0
         self.held, self.pressed = set(), set()
+        self.data, self.hasdata = [0.0]*64, False
         self.frame = 0
     # ---- drawing -----------------------------------------------------
     def _p(self, x, y, c):
@@ -112,6 +113,8 @@ class P8:
             self._p(cx + r*math.cos(math.radians(a)),
                     cy + r*math.sin(math.radians(a)), c)
     def print(self, s, x=None, y=None, c=None):
+        # pico-8 prints a whole number without a point on the end
+        if isinstance(s, float) and s == int(s): s = int(s)
         s = str(s if s is not None else '')
         if x is None: x, y = 0, self.cy
         c = self.col if c is None else c
@@ -150,6 +153,10 @@ class P8:
                     if c: self._p(dx + x, dy + y, c)   # 0 is transparent
     def color(self, c=6): self.col = int(c) % 16
     # ---- input / stubs -----------------------------------------------
+    # ---- the save ------------------------------------------------------
+    def cartdata(self, name=None): self.hasdata = True
+    def dget(self, i): return self.data[int(i) % 64]
+    def dset(self, i, v): self.data[int(i) % 64] = float(v)
     def btn(self, i=None, p=0):  return int(i) in self.held
     def btnp(self, i=None, p=0): return int(i) in self.pressed
     def sfx(self, *a): pass
@@ -171,7 +178,9 @@ def preprocess(code):
     LV = r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\[[^\]]*\])*'
     pat = re.compile(
         r'(?<![\w\.\]])(' + LV + r')\s*([+\-*/%^]|\.\.)=\s*'
-        r'(.+?)(?=\s+end\b|\s+then\b|\s+else\b|\s*;|$)', re.M)
+        r'(.+?)(?=\s+end\b|\s+then\b|\s+else\b|\s*;'
+        # pico-8 lets two statements share a line: a+=1 b+=2
+        r'|\s+[A-Za-z_][\w.\[\]]*\s*(?:[+\-*/%^]|\.\.)?=|$)', re.M)
     for _ in range(8):
         new = pat.sub(lambda m: f'{m.group(1)} = {m.group(1)} '
                                 f'{m.group(2)} ({m.group(3).rstrip()})', code)
@@ -234,6 +243,9 @@ def main():
                     help='frame:button - btnp on that frame (0-5)')
     ap.add_argument('--hold', action='append', default=[],
                     help='from-to:button - btn held over that span')
+    ap.add_argument('--save', help='json file to load and persist cartdata through')
+    ap.add_argument('--eval', dest='evals', action='append', default=[],
+                    help='frame:lua - run a snippet at that frame')
     ap.add_argument('--print', dest='watch', action='append', default=[],
                     help='lua expression to evaluate and print at the end')
     a = ap.parse_args()
@@ -244,9 +256,12 @@ def main():
 
     L = LuaRuntime(unpack_returned_tuples=True)
     g, api = L.globals(), P8()
+    if a.save and os.path.exists(a.save):
+        api.data = json.load(open(a.save))
     for name in ('cls','pset','rectfill','rect','line','circfill','circ',
                  'print','camera','color','btn','btnp','sfx','music','spr',
                  'ovalfill','oval','memcpy','sspr',
+                 'cartdata','dget','dset',
                  'flip','printh'):
         g[name] = getattr(api, name)
     L.execute(LUA_SHIM)
@@ -261,6 +276,9 @@ def main():
     presses = {}
     for s in a.press:
         f, b = s.split(':', 1); presses.setdefault(int(f), []).append(int(b))
+    evals = {}
+    for s in a.evals:
+        f, code = s.split(':', 1); evals.setdefault(int(f), []).append(code)
     holds = []
     for s in a.hold:
         span, b = s.split(':', 1); lo, hi = span.split('-')
@@ -274,6 +292,8 @@ def main():
         api.held = set(api.pressed)
         for lo, hi, b in holds:
             if lo <= f <= hi: api.held.add(b)
+        for code in evals.get(f, []):
+            L.execute(code)
         want = f in shots or f == last
         try:
             if g['_update60']: g['_update60']()
@@ -283,6 +303,8 @@ def main():
             print(f'LUA ERROR on frame {f}:', e); sys.exit(1)
         for p in shots.get(f, []):
             api.png(p); print(f'frame {f} -> {p}')
+    if a.save:
+        json.dump(api.data, open(a.save, 'w'))
     for expr in a.watch:
         try:
             print(f'  {expr} = {L.eval(expr)}')

@@ -17,7 +17,7 @@ days={
 
 -- bumped on every push, and printed on the title screen, so the copy
 -- on the handheld can be told apart from the one on the desk
-ver="b7"
+ver="b8"
 
 top=14   -- the rail
 gap=10   -- one link, twist and all
@@ -36,12 +36,46 @@ function bakename()
  cls()
 end
 
+-- a bit in a number, because the save is sixty-four numbers and the
+-- shelf and the wall are both lists of yes or no
+function getbit(v,i)
+ return flr(v/2^i)%2>=1
+end
+
+function setbit(v,i)
+ if getbit(v,i) then return v end
+ return v+2^i
+end
+
+-- the till is in pounds and the pennies are kept beside it. a pico-8
+-- number stops at 32767, so a bank in pence runs out at three hundred
+-- and twenty-seven quid, which is about nine weeks
+function readsave()
+ cartdata("tomcrossman_bd8")
+ bank=dget(0)
+ pence=dget(1)
+ weeks=dget(2)
+ owned=dget(3)
+ roses=dget(4)
+ lifeperf=dget(5)
+ graves=dget(6)
+end
+
+function writesave()
+ dset(0,bank) dset(1,pence)
+ dset(2,weeks) dset(3,owned)
+ dset(4,roses) dset(5,lifeperf)
+ dset(6,graves)
+end
+
 function _init()
  bakename()
+ readsave()
  day=0
  week={}
  took=0
  tick=0
+ newrose={}
  mode="title"
 end
 
@@ -123,8 +157,17 @@ function drawdog2(x,y)
 end
 
 function nextday()
+ if day==0 then
+  boneday=1+flr(rnd(#days))
+ end
  day+=1
  if day>#days then
+  weeks+=1
+  pence+=took
+  bank+=flr(pence/100)
+  pence%=100
+  checkroses()
+  writesave()
   mode="week"
   return
  end
@@ -135,6 +178,18 @@ function nextday()
  cut={}
  for i=1,n do links[i]=true end
  for i=1,n-1 do cut[i]=false end
+ edge=0
+ if getbit(owned,1) then edge=4 end
+ pud={}
+ for i=1,n do
+  pud[i]=getbit(owned,4)
+   and rnd()<0.22
+ end
+ bonet=0
+ if getbit(owned,2)
+  and day==boneday then
+  bonet=60+flr(rnd(150))
+ end
  blade=twy(n-1)
  dog=136
  sold=0
@@ -146,9 +201,24 @@ function nextday()
  loose={}
  fx={}
  slash={}
+ newrose={}
  kick=0
  mode="day"
  tick=0
+ -- the lad takes the top one off before you start
+ if getbit(owned,5) and n>1 then
+  cut[1]=true
+  freeup(100)
+ end
+ -- and the machine sends a few through already cut
+ if getbit(owned,6) then
+  for i=1,2+flr(rnd(2)) do
+   sold+=1
+   money+=135
+   add(loose,{x=130,y=18,
+     tx=8+sold%7*16,ty=9,t=0})
+  end
+ end
 end
 
 -- where a link hangs, and the
@@ -188,12 +258,189 @@ function price(q)
  return flr((55+q*1.12)/5+0.5)*5
 end
 
+-- ten of them, checked when a week is put to bed. the tenth is handed
+-- out where it happens, which is not here
+-- six things, and every one of them changes a week rather than a
+-- number. prices are in pounds, which is what the till counts in
+stock={
+ {"boning knife",8,"a wider dead centre"},
+ {"squeaky bone",12,"one day it chases that"},
+ {"sawdust floor",18,"dropped ones still sell"},
+ {"black pudding",24,"it spits those out"},
+ {"an apprentice",30,"he does one a day"},
+ {"ai butcher",60,"more, already cut"}}
+
+function shopkeys()
+ if btnp(2) then pick=max(1,pick-1) end
+ if btnp(3) then pick=min(#stock+2,pick+1) end
+ if not btnp(5) then return end
+ if pick==#stock+1 then
+  mode="wall"
+  return
+ end
+ if pick>#stock then
+  _init()
+  return
+ end
+ local it=stock[pick]
+ if getbit(owned,pick) then return end
+ if bank<it[2] then
+  sfx(2)
+  return
+ end
+ bank-=it[2]
+ owned=setbit(owned,pick)
+ checkroses()
+ writesave()
+ sfx(0)
+end
+
+-- a stone, a name nobody gave it, and the week off the board
+function gonescreen()
+ brick()
+ rectfill(40,52,88,110,6)
+ rectfill(42,46,86,56,6)
+ rectfill(46,42,82,48,6)
+ rect(44,56,84,104,5)
+ print("r.i.p.",52,62,5)
+ print("a very",50,74,0)
+ print("good dog",46,82,0)
+ print(graves,62,94,5)
+ if tick>60 then
+  print("the week is off",28,118,7)
+ end
+end
+
+function shopscreen()
+ brick()
+ rectfill(4,3,123,116,0)
+ rect(6,5,121,114,7)
+ print("the shop",46,9,10)
+ print("till",10,18,5)
+ print(bank,30,18,10)
+ print("weeks",74,18,5)
+ print(weeks,104,18,6)
+ line(9,25,119,25,5)
+ for i=1,#stock do
+  local it=stock[i]
+  local y=23+i*10
+  local c=6
+  local got=getbit(owned,i)
+  if got then c=11
+  elseif bank<it[2] then c=5 end
+  if i==pick then
+   rectfill(8,y-2,119,y+6,1)
+  end
+  print(it[1],12,y,c)
+  if got then
+   print("got",102,y,11)
+  else
+   print(it[2],102,y,c)
+  end
+ end
+ if pick<=#stock then
+  print(stock[pick][3],12,91,6)
+ end
+ line(9,96,119,96,5)
+ if pick==#stock+1 then
+  rectfill(8,98,119,105,1)
+ end
+ print("the wall",12,100,10)
+ local nr=0
+ for i=1,#rosen do
+  if getbit(roses,i) then nr+=1 end
+ end
+ print(nr.."/"..#rosen,98,100,5)
+ if pick==#stock+2 then
+  rectfill(8,106,119,113,1)
+ end
+ print("open up again",12,108,7)
+end
+
+function wallscreen()
+ brick()
+ rectfill(4,3,123,116,0)
+ rect(6,5,121,114,7)
+ print("the wall",46,9,10)
+ line(9,17,119,17,5)
+ for i=1,#rosen do
+  local y=14+i*9
+  local got=getbit(roses,i)
+  local c=5
+  if got then c=7 end
+  if got then
+   circfill(14,y+2,3,10)
+   circfill(14,y+2,1,9)
+   line(12,y+5,11,y+7,8)
+   line(16,y+5,17,y+7,8)
+  else
+   circ(14,y+2,3,1)
+  end
+  print(rosen[i],22,y,c)
+ end
+end
+
+rosen={
+ "open for business",
+ "a day, nothing lost",
+ "a week, nothing lost",
+ "ten dead centre",
+ "a hundred dead centre",
+ "a day all dead centre",
+ "a hundred in the till",
+ "five hundred in the till",
+ "every shelf bought",
+ "a dog buried"}
+
+function win(i)
+ if getbit(roses,i) then return end
+ roses=setbit(roses,i)
+ add(newrose,rosen[i])
+end
+
+function checkroses()
+ win(1)
+ local clean,allstar=true,true
+ for r in all(week) do
+  if r.ate+r.sp>0 then clean=false end
+  if not r.star then allstar=false end
+  if r.ate+r.sp==0 then win(2) end
+  if r.star then win(6) end
+ end
+ if clean then win(3) end
+ if lifeperf>=10 then win(4) end
+ if lifeperf>=100 then win(5) end
+ if bank>=100 then win(7) end
+ if bank>=500 then win(8) end
+ local all6=true
+ for i=1,6 do
+  if not getbit(owned,i) then all6=false end
+ end
+ if all6 then win(9) end
+end
+
 -- how near the twist the blade has to be. past this it is going
 -- through the middle of a sausage instead, which spoils it - otherwise
 -- the whole game is holding the chop button down
 reach=2
 
+-- a fail state with no cost is not one: the week stops where it is,
+-- nothing is banked, and there is a new dog on monday
+function dogdown()
+ graves+=1
+ win(10)
+ sfx(2)
+ writesave()
+ mode="gone"
+ tick=0
+end
+
 function chop()
+ -- the dog has its head in the way. it is a cleaver, not a cursor
+ if blade>dog-5 and blade<dog+11 then
+  dogdown()
+  return
+ end
  local best,bd=0,99
  for k=1,n-1 do
   if not cut[k] and links[k]
@@ -211,8 +458,9 @@ function chop()
  -- dead centre is a hundred,
  -- and it falls away fast
  local q=mid(35,flr(100-bd*9),100)
- if q>=92 then
+ if q>=92-edge then
   perf+=1
+  lifeperf+=1
   money+=100
   add(fx,{x=64,y=twy(best)-8,
     s="perfect",t=0,c=10})
@@ -255,9 +503,34 @@ function _update60()
   local lo=lowest()
   if lo and dog<=liny(lo)+5 then
    links[lo]=false
-   ate+=1
+   if pud[lo] then
+    sold+=1
+    money+=95
+    add(loose,{x=64,y=liny(lo),
+      tx=8+sold%7*16,ty=9,t=0})
+    add(fx,{x=64,y=liny(lo)-8,
+      s="spat out",t=0,c=11})
+   elseif getbit(owned,3)
+    and rnd()<0.34 then
+    sold+=1
+    money+=70
+    add(loose,{x=64,y=liny(lo),
+      tx=8+sold%7*16,ty=9,t=0})
+    add(fx,{x=64,y=liny(lo)-8,
+      s="dropped",t=0,c=6})
+   else
+    ate+=1
+   end
    dog=136
    sfx(1)
+  end
+  if bonet>0 then
+   bonet-=1
+   if bonet==0 then
+    dog+=34
+    add(fx,{x=64,y=dog-14,
+      s="the bone",t=0,c=7})
+   end
   end
   for l in all(loose) do
    l.t=min(1,l.t+0.08)
@@ -275,6 +548,7 @@ function _update60()
    add(week,{nm=days[day].nm,
      took=money,sold=sold,
      ate=ate,
+     sp=spoilt,
      star=(cuts>0 and
        perf==cuts and ate==0
        and spoilt==0)})
@@ -287,7 +561,19 @@ function _update60()
    nextday()
   end
  elseif mode=="week" then
-  if btnp(5) then _init() end
+  if btnp(5) then
+   mode="shop"
+   pick=1
+  end
+ elseif mode=="shop" then
+  shopkeys()
+ elseif mode=="wall" then
+  if btnp(4) or btnp(5) then mode="shop" end
+ elseif mode=="gone" then
+  if tick>60 and btnp(5) then
+   mode="shop"
+   pick=1
+  end
  elseif mode=="title" then
   if btnp(5) then nextday() end
  end
@@ -325,6 +611,17 @@ end
 
 -- the twist, which is the bit
 -- you are aiming at
+-- the same shape, black and flecked
+function pudding(x,y)
+ rectfill(x-3,y-3,x+3,y+2,0)
+ rectfill(x-2,y-4,x+2,y+3,0)
+ rectfill(x-3,y-3,x+2,y+1,2)
+ rectfill(x-2,y-4,x+1,y+2,2)
+ pset(x-1,y-2,7)
+ pset(x+1,y,7)
+ pset(x,y+2,7)
+end
+
 function twist(x,y)
  line(x-1,y-1,x+1,y-1,4)
  line(x-1,y,x+1,y,4)
@@ -378,6 +675,18 @@ function _draw()
   title()
   return
  end
+ if mode=="shop" then
+  shopscreen()
+  return
+ end
+ if mode=="wall" then
+  wallscreen()
+  return
+ end
+ if mode=="gone" then
+  gonescreen()
+  return
+ end
  shop()
  if mode=="week" then
   weekcard()
@@ -386,7 +695,11 @@ function _draw()
  -- the string, link by link
  for i=1,n do
   if links[i] then
-   sausage(64,liny(i))
+   if pud[i] then
+    pudding(64,liny(i))
+   else
+    sausage(64,liny(i))
+   end
    if i<n and not cut[i]
     and links[i+1] then
     twist(64,twy(i))
@@ -469,6 +782,11 @@ function weekcard()
  line(20,y+2,108,y+2,5)
  print("took",22,y+7,6)
  print(took,60,y+7,10)
+ local ry=y+17
+ for r in all(newrose) do
+  print("* "..r,20,ry,11)
+  ry+=8
+ end
 end
 __sfx__
 000600002035028340302303812000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000

@@ -1,7 +1,8 @@
 # Butcher's Dog, demade
 
-A PICO-8 spike of the core loop: the rail, the string, the cleaver, the
-dog, and the week's receipt. Six days, no shop, no mini-games.
+A PICO-8 demake of the core loop: the rail, the string, the cleaver,
+the dog, and the week's receipt. Six days, then the shop, then Monday
+again. No mini-games.
 
     bd.p8        the cart
     p8run.py     a headless harness - real Lua, enough PICO-8 to see it
@@ -42,6 +43,38 @@ number, because which tokens are free (`end`, `local`, commas) is the
 part nobody agrees about and the manual was not reachable from the
 machine this was written on. Real PICO-8 prints the exact figure when it
 loads a cart; trust that over this.
+
+## What carries between weeks
+
+Six days bank into a till that survives the cart being switched off, and
+Monday starts where Saturday left it. There is no high score; there is a
+shop, which is the same thing wearing an apron.
+
+    cartdata slot   what it holds
+    0 / 1           the till, in whole pounds and then pence
+    2               weeks served
+    3               which shelves you have bought
+    4               which rosettes are on the wall
+    5               perfect cuts, all time
+    6               dogs buried
+
+The till is split because PICO-8 numbers stop at 32767 and a till kept
+in pence would run out at about three hundred pounds.
+
+Six things to buy, cheapest first, each about a week and a half apart:
+
+    boning knife     8    a wider dead centre
+    squeaky bone    12    one day it chases that
+    sawdust floor   18    dropped ones still sell
+    black pudding   24    it spits those out
+    an apprentice   30    he does one a day
+    ai butcher      60    more, already cut
+
+Ten rosettes behind the shop's counter - open the shop and go down past
+the last shelf. Nine are for doing well. The tenth is for burying a dog,
+which is a thing that happens: the dog reaching the top ends the week
+where it stands, banks nothing, and puts a new dog on Monday. A fail
+state that costs nothing is not one.
 
 ## What the demake changed
 
