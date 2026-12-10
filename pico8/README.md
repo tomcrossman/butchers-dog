@@ -63,12 +63,16 @@ in pence would run out at about three hundred pounds.
 
 Six things to buy, cheapest first, each about a week and a half apart:
 
-    boning knife     8    a wider dead centre
-    squeaky bone    12    one day it chases that
-    sawdust floor   18    dropped ones still sell
-    black pudding   24    it spits those out
-    an apprentice   30    he does one a day
-    ai butcher      60    more, already cut
+    boning knife    25    a wider dead centre
+    squeaky bone    45    one day it chases that
+    sawdust floor   75    dropped ones still sell
+    black pudding  110    it spits those out
+    an apprentice  170    he does one a day
+    ai butcher     300    more, already cut
+
+A good week takes somewhere near sixty quid, so the shop is about
+thirteen weeks' work end to end, and each thing you buy shortens the
+wait for the next.
 
 Ten rosettes behind the shop's counter - open the shop and go down past
 the last shelf. Nine are for doing well. The tenth is for burying a dog,
@@ -86,5 +90,21 @@ climbs. The perfect window is a pixel either side of a ten-pixel gap,
 which is roughly what the bare butcher's knife gives you in the full
 game, so the better knives have somewhere to go.
 
-Saturday's eleven links set the layout. Rail at y=14, ten pixels a link,
-the bottom one at 124. Two pixels spare.
+Saturday's links set the layout. Rail at y=14, ten pixels a link. It
+used to run to eleven, which put the last one at y=124 and left the dog
+spawning four pixels under it with a quarter of a second on the clock -
+Saturday was not hard, it was rigged. Eight links stop the rail at y=94
+and leave the dog thirty-odd pixels of visible runway, and it now waits
+half a second at the bell on every day. Saturday still only gives you
+two seconds before the bottom one goes, which is a button press, which
+is the point.
+
+## The music
+
+Two of the original's tunes, transcribed by ear into the tracker:
+`jar` - a shop after dark with one lamp on - over the title, the shop
+and the week's card, and `cats` - quick, low and up to no good - over
+the working day. The web game builds them from frequencies and seconds;
+PICO-8 wants semitones and ticks, so each note was converted with
+`12*log2(f/65.4)` and each bar laid over thirty-two slots. Sound costs
+no tokens, only characters, of which there are plenty.

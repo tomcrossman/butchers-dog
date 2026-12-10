@@ -9,15 +9,15 @@ __lua__
 -- comes up them
 days={
  {n=4,sp=14,nm="mon"},
- {n=5,sp=17,nm="tue"},
- {n=3,sp=16,nm="wed"},
- {n=7,sp=21,nm="thu"},
- {n=9,sp=24,nm="fri"},
- {n=11,sp=28,nm="sat"}}
+ {n=5,sp=16,nm="tue"},
+ {n=3,sp=15,nm="wed"},
+ {n=6,sp=18,nm="thu"},
+ {n=7,sp=20,nm="fri"},
+ {n=8,sp=23,nm="sat"}}
 
 -- bumped on every push, and printed on the title screen, so the copy
 -- on the handheld can be told apart from the one on the desk
-ver="b8"
+ver="b9"
 
 top=14   -- the rail
 gap=10   -- one link, twist and all
@@ -77,6 +77,7 @@ function _init()
  tick=0
  newrose={}
  mode="title"
+ music(0)
 end
 
 -- the shopfront. red brick, the plaque screwed flat to it, and the two
@@ -168,6 +169,7 @@ function nextday()
   pence%=100
   checkroses()
   writesave()
+  music(0)
   mode="week"
   return
  end
@@ -204,6 +206,7 @@ function nextday()
  newrose={}
  kick=0
  mode="day"
+ music(2)
  tick=0
  -- the lad takes the top one off before you start
  if getbit(owned,5) and n>1 then
@@ -235,6 +238,10 @@ end
 
 -- a link with both sides
 -- severed comes off the rail
+function quid(p)
+ return flr(p/100).."."..sub("0"..p%100,-2)
+end
+
 function freeup(q)
  for i=1,n do
   if links[i] then
@@ -263,12 +270,12 @@ end
 -- six things, and every one of them changes a week rather than a
 -- number. prices are in pounds, which is what the till counts in
 stock={
- {"boning knife",8,"a wider dead centre"},
- {"squeaky bone",12,"one day it chases that"},
- {"sawdust floor",18,"dropped ones still sell"},
- {"black pudding",24,"it spits those out"},
- {"an apprentice",30,"he does one a day"},
- {"ai butcher",60,"more, already cut"}}
+ {"boning knife",25,"a wider dead centre"},
+ {"squeaky bone",45,"one day it chases that"},
+ {"sawdust floor",75,"dropped ones still sell"},
+ {"black pudding",110,"it spits those out"},
+ {"an apprentice",170,"he does one a day"},
+ {"ai butcher",300,"more, already cut"}}
 
 function shopkeys()
  if btnp(2) then pick=max(1,pick-1) end
@@ -297,18 +304,48 @@ end
 
 -- a stone, a name nobody gave it, and the week off the board
 function gonescreen()
- brick()
- rectfill(40,52,88,110,6)
- rectfill(42,46,86,56,6)
- rectfill(46,42,82,48,6)
- rect(44,56,84,104,5)
- print("r.i.p.",52,62,5)
- print("a very",50,74,0)
- print("good dog",46,82,0)
- print(graves,62,94,5)
+ cls(1)
+ -- a cold clear night out the back
+ circfill(103,21,8,6)
+ circfill(99,18,8,1)
+ for i=1,15 do
+  pset(i*23%119+5,i*37%56+7,
+    i%4==0 and 7 or 6)
+ end
+ rectfill(0,95,127,127,3)
+ -- the earth, lately turned over
+ ovalfill(38,99,90,115,4)
+ -- and the tufts that got away
+ for i=0,15 do
+  local g=i*8+i*5%6
+  line(g,96,g+1,92,11)
+ end
+ -- the stone: dark edge, lit face
+ circfill(64,56,17,5)
+ rectfill(47,56,81,101,5)
+ circfill(64,56,15,6)
+ rectfill(49,56,79,101,6)
+ rectfill(43,99,85,106,5)
+ rectfill(45,99,83,104,6)
+ -- cut in, so the light sits under it
+ carve("r.i.p.",52,46)
+ line(54,56,74,56,5)
+ carve("a very",52,62)
+ carve("good dog",48,70)
+ carve("no."..graves,56,84)
+ -- its bone, left where it fell
+ circfill(88,103,3,7)
+ circfill(99,97,3,7)
+ line(88,103,99,97,7)
+ line(88,105,99,99,6)
  if tick>60 then
   print("the week is off",28,118,7)
  end
+end
+
+function carve(s,x,y)
+ print(s,x,y+1,7)
+ print(s,x,y,5)
 end
 
 function shopscreen()
@@ -431,6 +468,7 @@ function dogdown()
  win(10)
  sfx(2)
  writesave()
+ music(-1)
  mode="gone"
  tick=0
 end
@@ -499,7 +537,7 @@ function _update60()
   if btn(3) then blade+=1 end
   blade=mid(top+4,blade,124)
   if btnp(5) then chop() end
-  dog-=sp
+  if tick>30 then dog-=sp end
   local lo=lowest()
   if lo and dog<=liny(lo)+5 then
    links[lo]=false
@@ -553,6 +591,7 @@ function _update60()
        perf==cuts and ate==0
        and spoilt==0)})
    took+=money
+   music(0)
    mode="tally"
    tick=0
   end
@@ -759,7 +798,7 @@ function tally()
  rect(24,48,104,78,7)
  print(days[day].nm.." done",
    34,53,6)
- print(money,34,62,10)
+ print(quid(money),34,62,10)
  print(sold.." sold",34,70,6)
  if ate+spoilt>0 then
   print(ate+spoilt.." gone",70,70,8)
@@ -773,7 +812,7 @@ function weekcard()
  local y=34
  for r in all(week) do
   print(r.nm,22,y,6)
-  print(r.took,46,y,7)
+  print(quid(r.took),46,y,7)
   if r.star then
    print("*",92,y,10)
   end
@@ -781,7 +820,7 @@ function weekcard()
  end
  line(20,y+2,108,y+2,5)
  print("took",22,y+7,6)
- print(took,60,y+7,10)
+ print(quid(took),60,y+7,10)
  local ry=y+17
  for r in all(newrose) do
   print("* "..r,20,ry,11)
@@ -792,3 +831,13 @@ __sfx__
 000600002035028340302303812000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 0009000018650126400c6300662002610000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 000b00000a63008640066300462000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000900002205022050000000000000000000000000000000260502605000000000000000000000000000000024050240500000000000000000000000000000002105021050210500000000000000000000000000
+0009000009130091300913009130091300913009130091300c1300c1300c1300c1300c1300c1300c1300c1300e1300e1300e1300e1300e1300e1300e1300e1300b1300b1300b1300b1300b1300b1300b1300b130
+000600002135021350000002435024350000002335023350213502135000000000001f3501f350000002135021350000001d3501d3501d3501d35000000000000000000000000000000000000000000000000000
+000600000923009230092300923009230092300923009230092300923009230092300923009230092300923007230072300723007230072300723007230072300723007230072300723007230072300723007230
+__music__
+01 03044040
+02 03044040
+01 05064040
+02 05064040
+

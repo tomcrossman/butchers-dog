@@ -206,7 +206,15 @@ function all(t)
 end
 function foreach(t,f) for _,v in ipairs(t) do f(v) end end
 function count(t) return #t end
+function music(n,a,b) end
 function flr(x) return math.floor(x) end
+function sub(s,i,j)
+  s=tostring(s)
+  if j==nil then j=#s end
+  if i<0 then i=#s+i+1 end
+  if j<0 then j=#s+j+1 end
+  return string.sub(s,i,j)
+end
 function ceil(x) return math.ceil(x) end
 function abs(x) return math.abs(x) end
 function sgn(x) if x<0 then return -1 else return 1 end end
