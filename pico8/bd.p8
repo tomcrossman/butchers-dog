@@ -18,13 +18,43 @@ days={
 top=14   -- the rail
 gap=10   -- one link, twist and all
 
+-- the twist above the bottom link is the one that matters: cutting it
+-- frees the link the dog is climbing towards
 function _init()
  day=0
  week={}
  took=0
- mode="in"
  tick=0
- nextday()
+ mode="title"
+end
+
+-- the shopfront. the fascia, the two of them in the window, and one
+-- link hung up where the rail would be
+function title()
+ wall()
+ rectfill(0,16,127,40,1)
+ line(0,41,127,41,9)
+ line(0,15,127,15,9)
+ print("butcher's dog",38,22,10)
+ print("a demake",48,31,5)
+ sausage(16,54)
+ twist(16,59)
+ sausage(16,64)
+ butcher(48,74)
+ drawdog2(86,76)
+ if tick%60<42 then
+  print("press x",50,108,7)
+ end
+end
+
+-- the same head, but stood still and not climbing anything
+function drawdog2(x,y)
+ local d=dog
+ dog=y
+ camera(64-x,0)
+ drawdog()
+ camera(0,0)
+ dog=d
 end
 
 function nextday()
@@ -40,12 +70,13 @@ function nextday()
  cut={}
  for i=1,n do links[i]=true end
  for i=1,n-1 do cut[i]=false end
- blade=top+gap+4
+ blade=twy(n-1)
  dog=136
  sold=0
  ate=0
  cuts=0
  perf=0
+ spoilt=0
  money=0
  loose={}
  fx={}
@@ -90,6 +121,11 @@ function price(q)
  return flr((55+q*1.12)/5+0.5)*5
 end
 
+-- how near the twist the blade has to be. past this it is going
+-- through the middle of a sausage instead, which spoils it - otherwise
+-- the whole game is holding the chop button down
+reach=2
+
 function chop()
  local best,bd=0,99
  for k=1,n-1 do
@@ -99,7 +135,10 @@ function chop()
    if d<bd then bd=d best=k end
   end
  end
- if best==0 then return end
+ if best==0 or bd>reach then
+  spoil()
+  return
+ end
  cut[best]=true
  cuts+=1
  -- dead centre is a hundred,
@@ -113,6 +152,25 @@ function chop()
  end
  sfx(0)
  freeup(q)
+end
+
+-- a cut through the body of a link. it comes off the rail in two
+-- halves and nobody is buying either of them
+function spoil()
+ local lo,ld=0,99
+ for i=1,n do
+  if links[i] then
+   local d=abs(blade-liny(i))
+   if d<ld then ld=d lo=i end
+  end
+ end
+ if lo==0 or ld>4 then return end
+ links[lo]=false
+ spoilt+=1
+ cuts+=1
+ sfx(2)
+ add(fx,{x=64,y=liny(lo),
+   s="spoilt",t=0,c=8})
 end
 
 function _update60()
@@ -142,7 +200,8 @@ function _update60()
      took=money,sold=sold,
      ate=ate,
      star=(cuts>0 and
-       perf==cuts and ate==0)})
+       perf==cuts and ate==0
+       and spoilt==0)})
    took+=money
    mode="tally"
    tick=0
@@ -153,12 +212,14 @@ function _update60()
   end
  elseif mode=="week" then
   if btnp(5) then _init() end
+ elseif mode=="title" then
+  if btnp(5) then nextday() end
  end
 end
 
 -- the shop: tiled wall, brass
 -- rail, a tray along the top
-function shop()
+function wall()
  cls(3)
  for y=0,127,12 do
   line(0,y,127,y,1)
@@ -166,6 +227,10 @@ function shop()
  for x=0,127,16 do
   line(x,0,x,127,1)
  end
+end
+
+function shop()
+ wall()
  rectfill(0,0,127,13,1)
  for i=0,6 do
   line(8+i*16,10,8+i*16,13,5)
@@ -175,9 +240,11 @@ function shop()
 end
 
 function sausage(x,y)
- ovalfill(x-4,y-3,x+4,y+3,2)
- ovalfill(x-4,y-4,x+3,y+2,8)
- line(x-2,y-2,x+1,y-2,9)
+ rectfill(x-3,y-3,x+3,y+2,2)
+ rectfill(x-2,y-4,x+2,y+3,2)
+ rectfill(x-3,y-3,x+2,y+1,8)
+ rectfill(x-2,y-4,x+1,y+2,8)
+ line(x-2,y-2,x-2,y+1,9)
 end
 
 -- the twist, which is the bit
@@ -185,21 +252,56 @@ end
 function twist(x,y)
  line(x-1,y-1,x+1,y-1,4)
  line(x-1,y,x+1,y,4)
- pset(x,y-1,9)
+ pset(x-1,y-1,9)
+end
+
+-- square, flat on top, with the fur going off it in spikes rather than
+-- easing into a curve. it is a head over a counter and never a whole dog
+function butcher(x,y)
+ rectfill(x-6,y-4,x+6,y+6,15)
+ pset(x-7,y+1,15)
+ pset(x+7,y+1,15)
+ rectfill(x-9,y-5,x+9,y-4,10)
+ rectfill(x-6,y-9,x+6,y-5,10)
+ rectfill(x-6,y-7,x+6,y-6,12)
+ rectfill(x-4,y-1,x-3,y,0)
+ rectfill(x+3,y-1,x+4,y,0)
+ rectfill(x-4,y+2,x+4,y+3,4)
+ pset(x-5,y+2,4)
+ pset(x+5,y+2,4)
+ rectfill(x-7,y+7,x+7,y+16,7)
+ for i=0,3 do
+  rectfill(x-5+i*4,y+7,x-4+i*4,y+16,12)
+ end
 end
 
 function drawdog()
  local y=dog
- circfill(64,y+5,7,5)
- circfill(64,y+2,6,6)
- rectfill(58,y-3,60,y+1,6)
- rectfill(68,y-3,70,y+1,6)
- pset(62,y,0) pset(66,y,0)
- circfill(64,y+4,2,0)
- rectfill(60,y+7,68,y+9,2)
+ ovalfill(53,y-1,59,y+9,4)
+ ovalfill(69,y-1,75,y+9,4)
+ rectfill(56,y-4,72,y+9,15)
+ for i=0,3 do
+  local x=57+i*4
+  rectfill(x,y-7,x+1,y-4,15)
+ end
+ rectfill(58,y+3,70,y+11,7)
+ rectfill(58,y-1,62,y+1,5)
+ rectfill(66,y-1,70,y+1,5)
+ rectfill(59,y+1,61,y+3,0)
+ rectfill(67,y+1,69,y+3,0)
+ rectfill(62,y+4,66,y+6,0)
+ line(64,y+6,64,y+9,0)
+ rectfill(55,y+12,73,y+14,2)
+ for i=0,4 do
+  pset(57+i*4,y+13,10)
+ end
 end
 
 function _draw()
+ if mode=="title" then
+  title()
+  return
+ end
  shop()
  if mode=="week" then
   weekcard()
@@ -255,8 +357,8 @@ function tally()
    34,53,6)
  print(money,34,62,10)
  print(sold.." sold",34,70,6)
- if ate>0 then
-  print(ate.." gone",70,70,8)
+ if ate+spoilt>0 then
+  print(ate+spoilt.." gone",70,70,8)
  end
 end
 
@@ -276,8 +378,8 @@ function weekcard()
  line(20,y+2,108,y+2,5)
  print("took",22,y+7,6)
  print(took,60,y+7,10)
- print("x - again",38,y+20,6)
 end
 __sfx__
 000600002035028340302303812000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 0009000018650126400c6300662002610000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000b00000a63008640066300462000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
