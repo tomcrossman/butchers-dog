@@ -23,7 +23,7 @@ function _init()
  week={}
  took=0
  mode="in"
- t=0
+ tick=0
  nextday()
 end
 
@@ -50,7 +50,7 @@ function nextday()
  loose={}
  fx={}
  mode="day"
- t=0
+ tick=0
 end
 
 -- where a link hangs, and the
@@ -116,7 +116,7 @@ function chop()
 end
 
 function _update60()
- t+=1
+ tick+=1
  if mode=="day" then
   if btn(2) then blade-=1 end
   if btn(3) then blade+=1 end
@@ -145,10 +145,10 @@ function _update60()
        perf==cuts and ate==0)})
    took+=money
    mode="tally"
-   t=0
+   tick=0
   end
  elseif mode=="tally" then
-  if t>70 or btnp(5) then
+  if tick>70 or btnp(5) then
    nextday()
   end
  elseif mode=="week" then
